@@ -1,8 +1,7 @@
 import SwiftUI
 
 struct MonitorDeveloperSettingsView: View {
-    @Binding var isActionGuidanceVisible: Bool
-    @Binding var previewCondition: MonitorPreviewCondition
+    @Binding var monitor: MonitorViewModel
     #if DEBUG
     @Environment(AlarmPreviewModel.self) private var alarmPreview
     @State private var isDeviceSimulationEnabled = false
@@ -53,17 +52,24 @@ struct MonitorDeveloperSettingsView: View {
 
             #if DEBUG
             Section {
-                Toggle("Show action guidance", isOn: $isActionGuidanceVisible)
+                Toggle("Show action guidance", isOn: $monitor.isActionGuidanceVisible)
                     .accessibilityIdentifier("settings.actionGuidanceToggle")
                 
-                if isActionGuidanceVisible {
-                    Picker("Preview condition", selection: $previewCondition) {
+                if monitor.isActionGuidanceVisible {
+                    Picker("Preview condition", selection: $monitor.previewCondition) {
                         ForEach(MonitorPreviewCondition.allCases) { condition in
                             Text(condition.rawValue).tag(condition)
                         }
                     }
                     .accessibilityIdentifier("settings.previewCondition")
                 }
+
+                NavigationLink {
+                    SimulatedReadingsView(monitor: $monitor)
+                } label: {
+                    LabeledContent("Simulated Readings", value: monitor.usesSimulatedReadings ? monitor.displayedStatusValue : "Off")
+                }
+                .accessibilityIdentifier("settings.simulatedReadings")
 
                 Toggle("Hub disconnected", isOn: Binding(
                     get: { alarmPreview.isHubDisconnected },
@@ -157,9 +163,8 @@ struct EmergencyContactView: View {
 }
 
 #Preview {
-    @Previewable @State var isTrue = false
-    @Previewable @State var mock = MonitorPreviewCondition.dangerous
-    MonitorDeveloperSettingsView(isActionGuidanceVisible: $isTrue, previewCondition: $mock)
+    @Previewable @State var monitor = MonitorViewModel.mock
+    MonitorDeveloperSettingsView(monitor: $monitor)
         .environment(AlarmPreviewModel())
         .environment(SensorBackendSettingsModel.preview())
         .environment(MonitorLiveReadingsModel.live())

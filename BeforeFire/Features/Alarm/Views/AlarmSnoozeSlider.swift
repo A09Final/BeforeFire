@@ -58,7 +58,7 @@ struct AlarmSnoozeSlider: View {
         .frame(height: AlarmStyle.snoozeSliderHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Silence Phone Alarm")
-        .accessibilityHint("Starts the snooze preview countdown. No alarm command is sent.")
+        .accessibilityHint("Silences the alarm on this phone.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { completeSlide() }
         .accessibilityIdentifier("alarm.snoozeSlider")
