@@ -76,3 +76,7 @@ LiteRTLMCache/
 .idea/
 *.swp
 *.swo
+
+# Local Remotion projects
+/motion/
+/BeforeFire-Demo-Hard-Cut/
