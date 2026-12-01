@@ -79,7 +79,7 @@ struct ContentView: View {
                 alarmPreview.startLiveActivity(remoteDeviceID: AlarmLiveActivityRegistration.shared.registeredDeviceID)
             }
         }
-        .fullScreenCover(isPresented: $alarmPreview.isAlarmPresented, onDismiss: presentPendingPushEvent) {
+        .fullScreenCover(isPresented: $alarmPreview.isAlarmScreenVisible, onDismiss: presentPendingPushEvent) {
             AlarmPreviewFlowView()
                 .environment(alarmPreview)
                 .presentationBackground(.clear)

@@ -43,7 +43,7 @@ Architecture update: The project owner changed the architecture on 2026-10-23. T
 
    **Owner-confirmed responsibility boundary:** The sensor unit processes sensor readings. The ESP32-C3 alarm unit only operates the physical alarm. HomePod has the separate role of Apple home hub. In this specification, use "alarm unit" for the ESP32-C3 to avoid confusing the two devices.
 
-   **Proposed app boundary:** The app displays the sensor unit's detection results and sends permitted user commands. It does not maintain a separate set of detection rules.
+   **Proposed app boundary:** The app displays the sensor unit's detection results and sends permitted user commands. Live monitoring uses the sensor's rules and reported condition.
 
    **Selected integration paths:**
 
@@ -127,7 +127,7 @@ Architecture update: The project owner changed the architecture on 2026-10-23. T
    - Conditions that reduce or clear an alert.
    - Handling of missing, delayed, or invalid readings.
    - When alarm silence is allowed and when the alarm sounds again.
-   - Validation and deployment of the sensor-side fuzzy rules. The app does not evaluate fuzzy rules or classify risk from raw values.
+   - Validation and deployment of the sensor-side fuzzy rules. For live readings, the app uses the condition supplied by the sensor.
 
    The numerical examples in the canvas are draft research notes. They should not become production thresholds without validation.
 
@@ -211,7 +211,9 @@ The main decisions needed before implementation are the first-version scope, Hom
 
 11. **Status and CTA mapping — owner-confirmed presentation decisions, 2026-11-05**
 
-   The sensor owns fuzzy evaluation. The iOS app uses the reported condition. It does not compute rule strengths, combine memberships, classify a score, or choose a risk level from temperature, IAQ, presence, or absence duration.
+   The sensor owns fuzzy evaluation for live monitoring. The iOS app displays its reported condition.
+
+   **Developer booth controls (owner request, 2026-12-01):** Debug builds include Settings > Developer Settings > Simulated Readings. Six sliders set local sample readings. The Presence slider uses zero for a detected person and up to 600 seconds for time away. The provided 32 IoT rules calculate the sample condition from stove heat, IAQ, presence, and time away. Room temperature, humidity, and pressure update their cards. Haptic feedback marks reading category changes and 25 hPa pressure intervals. Returning to Monitor with a new simulated Alarm opens the red screen and plays the phone alarm. Silence returns to Monitor. Turning simulation off restores the latest live readings.
 
    | Sensor condition | Monitor and notification label | Monitor CTA |
    | --- | --- | --- |
@@ -229,7 +231,7 @@ The main decisions needed before implementation are the first-version scope, Hom
 
    The existing readings endpoint still supports its nullable top-level `condition`. For compatibility, the app treats that existing value as the backend's validated result unless top-level `valid` is false. It accepts a new optional `assessment` object for richer messages. The top-level `valid: false` overrides a Normal value or any nested result. Conflicting top-level and nested condition labels are shown as Unknown. Old or offline readings do not supply a CTA. Reasons from unavailable sensors are not shown. The app does not infer High Heat or Poor Air Quality reasons from raw measurements.
 
-   **Backend integration TODO:** The firmware now sends optional `assessment` metadata with the selected rule ID and absence duration in MQTT telemetry. The backend readings endpoint must forward this object before Monitor can use it with a real sensor. Until then, Monitor uses the condition and general guidance. The app does not copy or classify the fuzzy thresholds.
+   **Backend integration TODO:** The firmware now sends optional `assessment` metadata with the selected rule ID and absence duration in MQTT telemetry. The backend readings endpoint must forward this object before Monitor can use it with a real sensor. Until then, Monitor uses the condition and general guidance. The live data path continues to use the sensor's assessment.
 
    **Notification service:** Derick's current payload does not include `mutable-content: 1`, so it does not request the service extension. Background banners retain the backend title and body. The app reads the backend payload when a user taps the notification, and returns to Monitor or opens the alarm screen. If a future sender enables the service extension, it maps a valid condition to the shared general guidance. Rule-specific push messages are not available with the current backend fields. Normal pushes are allowed by the backend and can appear as silent recovery information in the background. The app suppresses Normal notifications in the foreground and does not open an alarm for them. A malformed payload cannot open the alarm screen. The extension, when invoked, maps it to a silent status-unavailable message.
 

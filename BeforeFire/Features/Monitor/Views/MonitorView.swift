@@ -7,6 +7,9 @@ import WidgetKit
 struct MonitorView: View {
     @State private var viewModel: MonitorViewModel
     @Environment(MonitorLiveReadingsModel.self) private var liveReadings
+    #if DEBUG
+    @Environment(AlarmPreviewModel.self) private var alarmPreview
+    #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title2) private var statusHeadingSize = MonitorStyle.statusHeadingSize
     @ScaledMetric(relativeTo: .largeTitle) private var statusValueSize = MonitorStyle.statusValueSize
@@ -35,15 +38,17 @@ struct MonitorView: View {
         .preferredColorScheme(.dark)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: Destination.self) { _ in
-            MonitorDeveloperSettingsView(
-                isActionGuidanceVisible: $viewModel.isActionGuidanceVisible,
-                previewCondition: $viewModel.previewCondition
-            )
+            MonitorDeveloperSettingsView(monitor: $viewModel)
         }
         .onChange(of: liveReadings.status, initial: true) { _, status in
             viewModel.show(readingsFormatter.content(for: status))
         }
         #if DEBUG
+        .onAppear {
+            if !alarmPreview.isAlarmScreenVisible && viewModel.takePendingBoothAlarm() {
+                alarmPreview.presentBoothAlarm()
+            }
+        }
         .onChange(of: viewModel.activePreviewCondition, initial: true) { _, condition in
             updateWidgetPreview(condition)
         }
