@@ -9,6 +9,7 @@ struct MonitorView: View {
     @Environment(MonitorLiveReadingsModel.self) private var liveReadings
     #if DEBUG
     @Environment(AlarmPreviewModel.self) private var alarmPreview
+    @State private var isSimulationPanelOpen = false
     #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title2) private var statusHeadingSize = MonitorStyle.statusHeadingSize
@@ -35,6 +36,13 @@ struct MonitorView: View {
             .scrollIndicators(.hidden)
         }
         .background(MonitorStyle.background.ignoresSafeArea())
+        #if DEBUG
+        .allowsHitTesting(!isSimulationPanelOpen)
+        .accessibilityHidden(isSimulationPanelOpen)
+        .overlay(alignment: .bottomTrailing) {
+            MonitorSimulationControls(monitor: $viewModel, isExpanded: $isSimulationPanelOpen)
+        }
+        #endif
         .preferredColorScheme(.dark)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: Destination.self) { _ in
@@ -44,10 +52,12 @@ struct MonitorView: View {
             viewModel.show(readingsFormatter.content(for: status))
         }
         #if DEBUG
-        .onAppear {
-            if !alarmPreview.isAlarmScreenVisible && viewModel.takePendingBoothAlarm() {
-                alarmPreview.presentBoothAlarm()
-            }
+        .onAppear(perform: presentPendingBoothAlarm)
+        .onChange(of: isSimulationPanelOpen) { _, isOpen in
+            if !isOpen { presentPendingBoothAlarm() }
+        }
+        .onChange(of: alarmPreview.isAlarmPresented) { _, isPresented in
+            if isPresented { isSimulationPanelOpen = false }
         }
         .onChange(of: viewModel.activePreviewCondition, initial: true) { _, condition in
             updateWidgetPreview(condition)
@@ -56,6 +66,12 @@ struct MonitorView: View {
     }
 
     #if DEBUG
+    private func presentPendingBoothAlarm() {
+        if !isSimulationPanelOpen && !alarmPreview.isAlarmScreenVisible && viewModel.takePendingBoothAlarm() {
+            alarmPreview.presentBoothAlarm()
+        }
+    }
+
     private func updateWidgetPreview(_ condition: MonitorPreviewCondition?) {
         do {
             if try KitchenStatusWidgetConnection().updatePreviewCondition(condition) {
@@ -95,7 +111,11 @@ struct MonitorView: View {
             }
         }
         .padding(.top, MonitorStyle.pageTopInset)
+        #if DEBUG
+        .padding(.bottom, MonitorStyle.settingsButtonSize + MonitorStyle.spacing)
+        #else
         .padding(.bottom, MonitorStyle.normalGridBottomInset)
+        #endif
         .frame(maxWidth: MonitorStyle.maximumContentWidth)
         .padding(.horizontal, MonitorStyle.pageHorizontalInset)
         .frame(maxWidth: .infinity)

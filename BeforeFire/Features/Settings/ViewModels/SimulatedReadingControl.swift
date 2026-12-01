@@ -44,7 +44,7 @@ struct SimulatedReadingControl: Identifiable {
         case .presence:
             if value == 0 { MonitorReadingsFormatter.ReadingText.detected }
             else {
-                "\(MonitorReadingsFormatter.ReadingText.notDetected) · \(Duration.seconds(value).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))"
+                "\(Duration.seconds(value).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))) away"
             }
         case .roomHumidity: "\(value)% · \(feedbackMark(at: value))"
         case .areaPressure: "\(value) hPa"
