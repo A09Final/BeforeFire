@@ -5,15 +5,15 @@ struct AlarmPreviewFlowView: View {
 
     var body: some View {
         Group {
-            if alarmPreview.alarmState.isSnoozed {
-                SnoozedAlarmView(state: alarmPreview.alarmState, guidance: alarmPreview.guidance) {
-                    alarmPreview.resumeAlarm()
-                }
+            #if DEBUG
+            if alarmPreview.isBoothAlarmPresented {
+                AlarmView(onSnooze: alarmPreview.dismissBoothAlarm)
             } else {
-                AlarmView(isHubDisconnected: alarmPreview.isHubDisconnected, guidance: alarmPreview.guidance) {
-                    alarmPreview.snooze()
-                }
+                standardAlarm
             }
+            #else
+            standardAlarm
+            #endif
         }
         .safeAreaInset(edge: .top) {
             if let message = alarmPreview.feedbackMessage {
@@ -28,5 +28,17 @@ struct AlarmPreviewFlowView: View {
         }
         .background(AlarmStyle.snoozedBackground.ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private var standardAlarm: some View {
+        if alarmPreview.alarmState.isSnoozed {
+            SnoozedAlarmView(state: alarmPreview.alarmState, guidance: alarmPreview.guidance) {
+                alarmPreview.resumeAlarm()
+            }
+        } else {
+            AlarmView(isHubDisconnected: alarmPreview.isHubDisconnected, guidance: alarmPreview.guidance) {
+                alarmPreview.snooze()
+            }
+        }
     }
 }

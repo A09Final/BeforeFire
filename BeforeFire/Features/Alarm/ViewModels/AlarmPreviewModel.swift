@@ -8,7 +8,46 @@ import OSLog
 final class AlarmPreviewModel {
     let guidance = AlarmGuidance.mock
     var isAlarmPresented = false {
-        didSet { updateFeedback() }
+        didSet {
+            #if DEBUG
+            if isAlarmPresented { isBoothAlarmPresented = false }
+            #endif
+            updateFeedback()
+        }
+    }
+
+    #if DEBUG
+    private(set) var isBoothAlarmPresented = false
+
+    func presentBoothAlarm() {
+        guard !isAlarmPresented else { return }
+        isBoothAlarmPresented = true
+        updateFeedback()
+    }
+
+    func dismissBoothAlarm() {
+        isBoothAlarmPresented = false
+        updateFeedback()
+    }
+    #endif
+
+    /// Both sources share the phone screen. Only the standard alarm owns a Live Activity.
+    var isAlarmScreenVisible: Bool {
+        get {
+            #if DEBUG
+            if isBoothAlarmPresented { return true }
+            #endif
+            return isAlarmPresented
+        }
+        set {
+            #if DEBUG
+            if isBoothAlarmPresented {
+                if !newValue { dismissBoothAlarm() }
+                return
+            }
+            #endif
+            isAlarmPresented = newValue
+        }
     }
     var isHubDisconnected: Bool {
         get { alarmState.isHubOffline }
@@ -57,7 +96,11 @@ final class AlarmPreviewModel {
     }
 
     private func updateFeedback() {
-        let shouldPlay = isApplicationActive && isAlarmPresented && !alarmState.isSnoozed
+        var shouldRing = isAlarmPresented && !alarmState.isSnoozed
+        #if DEBUG
+        shouldRing = shouldRing || isBoothAlarmPresented
+        #endif
+        let shouldPlay = isApplicationActive && shouldRing
         guard shouldPlay != isFeedbackRequested else { return }
         isFeedbackRequested = shouldPlay
         feedbackMessage = nil

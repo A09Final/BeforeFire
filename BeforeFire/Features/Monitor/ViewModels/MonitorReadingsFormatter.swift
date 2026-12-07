@@ -78,7 +78,7 @@ struct MonitorReadingsFormatter {
                 connectionTitle: ConnectionText.online,
                 statusValue: status.title,
                 isDangerous: status.condition == .alarm,
-                readings: Self.cardOrder.map { reading(for: $0, in: snapshot) },
+                readings: readings(for: snapshot.readings, unavailableSensors: snapshot.unavailableSensors),
                 assessment: assessment
             )
         }
@@ -94,11 +94,14 @@ struct MonitorReadingsFormatter {
         )
     }
 
-    private func reading(for kind: MonitorReading.Kind, in snapshot: SensorReadingsSnapshot) -> MonitorReading {
-        guard !snapshot.unavailableSensors.contains(Self.sensorName(for: kind)) else {
-            return unavailableReading(kind)
+    func readings(for values: SensorReadingsSnapshot.Readings, unavailableSensors: [String] = []) -> [MonitorReading] {
+        Self.cardOrder.map { kind in
+            if unavailableSensors.contains(Self.sensorName(for: kind)) { return unavailableReading(kind) }
+            return reading(for: kind, in: values)
         }
-        let values = snapshot.readings
+    }
+
+    private func reading(for kind: MonitorReading.Kind, in values: SensorReadingsSnapshot.Readings) -> MonitorReading {
         switch kind {
         case .stoveHeat:
             return measuredReading(kind, value: values.stoveTemperatureC, unit: Unit.celsius, spokenUnit: "degrees Celsius")
@@ -113,11 +116,11 @@ struct MonitorReadingsFormatter {
             return textReading(kind, text: isPresent ? ReadingText.detected : ReadingText.notDetected)
         case .airQuality:
             guard let index = values.iaq, index.isFinite else { return unavailableReading(kind) }
-            return textReading(kind, text: airQualityText(index: index, accuracy: values.iaqAccuracy))
+            return textReading(kind, text: Self.airQualityText(index: index, accuracy: values.iaqAccuracy))
         }
     }
 
-    private func airQualityText(index: Double, accuracy: Int?) -> String {
+    static func airQualityText(index: Double, accuracy: Int? = nil) -> String {
         if accuracy == 0 { return ReadingText.calibrating }
         return Self.airQualityClasses.first { index <= $0.upperLimit }?.label ?? ReadingText.unavailable
     }
@@ -146,7 +149,7 @@ struct MonitorReadingsFormatter {
         case .presence: "Presence"
         case .roomTemperature: "Room Temperature"
         case .roomHumidity: "Room Humidity"
-        case .areaPressure: "Area Pressure"
+        case .areaPressure: "Air Pressure"
         }
     }
 
