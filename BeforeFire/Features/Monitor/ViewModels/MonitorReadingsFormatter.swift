@@ -149,7 +149,7 @@ struct MonitorReadingsFormatter {
         case .presence: "Presence"
         case .roomTemperature: "Room Temperature"
         case .roomHumidity: "Room Humidity"
-        case .areaPressure: "Area Pressure"
+        case .areaPressure: "Air Pressure"
         }
     }
 
