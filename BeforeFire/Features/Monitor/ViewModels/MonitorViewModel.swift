@@ -240,7 +240,7 @@ struct MonitorViewModel {
             ),
             MonitorReading(
                 id: .areaPressure,
-                title: "Area Pressure",
+                title: MonitorReadingsFormatter.title(for: .areaPressure),
                 value: "1,013",
                 unit: "hPa",
                 spokenValue: "1,013 hectopascals"
