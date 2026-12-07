@@ -1,46 +1,93 @@
 import Foundation
 
 struct MonitorViewModel {
-    private(set) var connectionTitle: String
-    private(set) var statusValue: String
+    private enum PreviewSource {
+        case off, preset
+        #if DEBUG
+        case readings(MonitorContent)
+        #endif
+    }
+
+    private var liveContent: MonitorContent
+    private var previewSource = PreviewSource.off {
+        didSet {
+            #if DEBUG
+            if !usesSimulatedReadings || content.assessment?.validCondition != .alarm {
+                didPresentBoothAlarm = false
+            }
+            #endif
+        }
+    }
+    private var content: MonitorContent {
+        #if DEBUG
+        if case .readings(let simulated) = previewSource { return simulated }
+        #endif
+        return liveContent
+    }
+
+    var connectionTitle: String { content.connectionTitle }
+    var statusValue: String { content.statusValue }
     let statusHeading = MonitorStyle.statusHeading
 
-    private var originalReadings: [MonitorReading]
-    private var hasSensorLink = true
-    /// `true` when the live sensor values report the alarm condition.
-    private var isLiveDangerous = false
-    private var liveAssessment: KitchenAssessment?
     private let previewStoveTemperatureC = 180
     private let previewAbsenceDurationSeconds = 240
 
     // These values are fixed examples for the developer preview.
-    var isActionGuidanceVisible = false
+    var isActionGuidanceVisible: Bool {
+        get {
+            if case .preset = previewSource { return true }
+            return false
+        }
+        set {
+            if newValue { previewSource = .preset }
+            else if isActionGuidanceVisible { previewSource = .off }
+        }
+    }
     var previewCondition: MonitorPreviewCondition = .unsafe
     var activePreviewCondition: MonitorPreviewCondition? {
         isActionGuidanceVisible ? previewCondition : nil
     }
 
+    #if DEBUG
+    private var didPresentBoothAlarm = false
+
+    mutating func takePendingBoothAlarm() -> Bool {
+        guard usesSimulatedReadings, content.assessment?.validCondition == .alarm, !didPresentBoothAlarm else {
+            return false
+        }
+        didPresentBoothAlarm = true
+        return true
+    }
+
+    var simulatedReadings = SimulatedReadings() {
+        didSet {
+            if usesSimulatedReadings { previewSource = .readings(simulatedReadings.monitorContent) }
+        }
+    }
+    var usesSimulatedReadings: Bool {
+        get {
+            if case .readings = previewSource { return true }
+            return false
+        }
+        set {
+            if newValue { previewSource = .readings(simulatedReadings.monitorContent) }
+            else if usesSimulatedReadings { previewSource = .off }
+        }
+    }
+    #endif
+
     init(connectionTitle: String, statusValue: String, readings: [MonitorReading]) {
-        self.connectionTitle = connectionTitle
-        self.statusValue = statusValue
-        self.originalReadings = readings
+        self.init(content: MonitorContent(connectionTitle: connectionTitle, statusValue: statusValue,
+                                         isDangerous: false, readings: readings))
     }
 
     init(content: MonitorContent) {
-        self.init(connectionTitle: content.connectionTitle, statusValue: content.statusValue, readings: content.readings)
-        hasSensorLink = content.hasSensorLink
-        isLiveDangerous = content.isDangerous
-        liveAssessment = content.assessment
+        liveContent = content
     }
 
     /// Shows new status and sensor values. The developer preview still replaces them while it is on.
     mutating func show(_ content: MonitorContent) {
-        connectionTitle = content.connectionTitle
-        statusValue = content.statusValue
-        originalReadings = content.readings
-        hasSensorLink = content.hasSensorLink
-        isLiveDangerous = content.isDangerous
-        liveAssessment = content.assessment
+        liveContent = content
     }
 
     private var previewAirQualityDescription: String {
@@ -53,11 +100,11 @@ struct MonitorViewModel {
 
     var readings: [MonitorReading] {
         guard isActionGuidanceVisible else {
-            return originalReadings
+            return content.readings
         }
         if previewCondition == .normal { return Self.mockContent.readings }
 
-        let previewReadings = hasSensorLink ? originalReadings : Self.mockContent.readings
+        let previewReadings = content.hasSensorLink ? content.readings : Self.mockContent.readings
         return previewReadings.map { reading in
             switch reading.id {
             case .stoveHeat:
@@ -106,17 +153,20 @@ struct MonitorViewModel {
     }
 
     var actionGuidance: String? {
-        isActionGuidanceVisible ? previewCondition.actionGuidance : liveAssessment.flatMap(KitchenGuidance.monitorMessage)
+        currentAssessment.flatMap(KitchenGuidance.monitorMessage)
     }
 
     var isAlarmPreview: Bool {
-        activePreviewCondition == .alarm
+        #if DEBUG
+        if usesSimulatedReadings { return content.assessment?.validCondition == .alarm }
+        #endif
+        return activePreviewCondition == .alarm
     }
 
     /// Shows the status in the alarm color for the preview or for a live alarm condition.
     var showsAlarmStatus: Bool {
         if isActionGuidanceVisible { return previewCondition == .dangerous || previewCondition == .alarm }
-        return liveAssessment?.validCondition?.usesAlarmColor == true || isLiveDangerous
+        return content.assessment?.validCondition?.usesAlarmColor == true || content.isDangerous
     }
 
     var readingAlertCondition: MonitorPreviewCondition? {
@@ -141,7 +191,7 @@ struct MonitorViewModel {
     }
 
     private var currentAssessment: KitchenAssessment? {
-        isActionGuidanceVisible ? previewCondition.assessment : liveAssessment
+        isActionGuidanceVisible ? previewCondition.assessment : content.assessment
     }
 
     static let unlinked = MonitorViewModel(content: MonitorReadingsFormatter().content(for: .notConfigured))
@@ -190,7 +240,7 @@ struct MonitorViewModel {
             ),
             MonitorReading(
                 id: .areaPressure,
-                title: "Area Pressure",
+                title: MonitorReadingsFormatter.title(for: .areaPressure),
                 value: "1,013",
                 unit: "hPa",
                 spokenValue: "1,013 hectopascals"

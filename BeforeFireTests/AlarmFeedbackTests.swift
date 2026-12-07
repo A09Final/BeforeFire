@@ -8,6 +8,39 @@ import UIKit
 struct AlarmFeedbackTests {
     private let start = Date(timeIntervalSince1970: 1000)
 
+    #if DEBUG
+    @Test func boothAlarmRingsOnlyInForegroundAndSilenceEndsThePreview() {
+        let output = RecordingAlarmFeedback()
+        let model = AlarmPreviewModel(feedback: output)
+        model.presentBoothAlarm()
+        #expect(model.isAlarmScreenVisible && !model.isAlarmPresented)
+        #expect(output.requests.isEmpty)
+        model.setApplicationActive(true)
+        model.setApplicationActive(false)
+        model.setApplicationActive(true)
+        model.dismissBoothAlarm()
+        #expect(output.requests == [true, false, true, false])
+        #expect(!model.isAlarmScreenVisible)
+        #expect(!model.alarmState.isSnoozed)
+    }
+
+    @Test func liveAlarmTakesPriorityOverBoothAlarm() {
+        let output = RecordingAlarmFeedback()
+        let model = AlarmPreviewModel(feedback: output)
+        model.setApplicationActive(true)
+        model.presentBoothAlarm()
+        let id = "DAPUR_A1B2C3"
+        model.handleLiveReading(.init(deviceID: id, condition: .alarm), linkedDeviceID: id)
+        #expect(model.isAlarmPresented && !model.isBoothAlarmPresented)
+        model.dismissBoothAlarm()
+        model.presentBoothAlarm()
+        #expect(!model.isBoothAlarmPresented && model.isAlarmScreenVisible)
+        #expect(output.requests == [true])
+        model.isAlarmScreenVisible = false
+        #expect(output.requests == [true, false])
+    }
+    #endif
+
     @Test func feedbackNeedsAnOpenAlarmAndAnActiveApp() {
         let output = RecordingAlarmFeedback()
         let model = AlarmPreviewModel(feedback: output)
